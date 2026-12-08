@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { PickCards, PickName } from "@/components/PickCards";
 import { eventTitle } from "@/lib/event";
 import { pickId, type CommanderPick } from "@/lib/pairing";
 import type { Ring } from "@/lib/ring";
 import { Confetti } from "./Confetti";
+import { useRingProgress } from "./use-ring-progress";
 
 /** What one builder was choosing between, for the pair just revealed. */
 export type RevealedBuild = {
@@ -24,6 +25,9 @@ export type RevealedBuild = {
  * across its neighbours. A name has no length limit — it is whatever somebody
  * typed into the sign-up form — so the layout has to give it room rather than
  * hope.
+ *
+ * The names are HTML laid over the drawing rather than SVG text inside it: SVG
+ * text shrinks with the drawing, to about 6px on a phone, and cannot wrap.
  */
 const WIDTH = 640;
 const HEIGHT = 420;
@@ -35,7 +39,7 @@ const NODE = 7;
 /** Gap between a node and the arrow that points at it. */
 const ARROW_GAP = 5;
 /** How far outside the ring a name sits. */
-const LABEL_GAP = 16;
+const LABEL_GAP = 10;
 
 /** Evenly spaced points, first at the top, going clockwise. */
 function position(index: number, total: number) {
@@ -50,21 +54,52 @@ function position(index: number, total: number) {
 /**
  * Where a name goes, given which side of the ring its node is on.
  *
- * Anchored away from the centre — start on the right half, end on the left —
- * so the text grows outward into empty space instead of back over the ring.
- * Near the top and bottom neither side is "outward", so those are centred and
- * nudged clear of the node.
+ * Anchored away from the centre — by its left edge on the right half, by its
+ * right edge on the left — so the text grows outward into empty space instead
+ * of back over the ring, and wraps when it reaches the side. It grows upward
+ * from nodes near the top and downward from nodes near the bottom, so a wrapped
+ * name does not lie across the arrows. At the very top and bottom neither side
+ * is "outward", so those are centred above or below the node.
+ *
+ * Positions are percentages of the drawing, so they track it at any size.
  */
-function label(point: { angle: number; x: number; y: number }) {
+function label(point: { angle: number; x: number; y: number }): CSSProperties {
   const cos = Math.cos(point.angle);
   const sin = Math.sin(point.angle);
   const sideways = Math.abs(cos) > 0.35;
+  // A name beside its node needs the full sideways gap even when the node is
+  // near the top or bottom, where `cos` alone would leave them touching.
+  const reach = sideways ? Math.sign(cos) * Math.max(Math.abs(cos), 0.8) : cos;
+  const x = ((point.x + reach * (NODE + LABEL_GAP)) / WIDTH) * 100;
+  const y = ((point.y + sin * (NODE + LABEL_GAP)) / HEIGHT) * 100;
+  const top = `${y}%`;
 
-  return {
-    x: point.x + cos * (NODE + LABEL_GAP),
-    y: point.y + sin * (NODE + LABEL_GAP) + (sideways ? 4 : sin > 0 ? 10 : -2),
-    anchor: !sideways ? "middle" : cos > 0 ? "start" : "end",
-  } as const;
+  if (!sideways) {
+    return {
+      left: `${x}%`,
+      top,
+      maxWidth: "60%",
+      textAlign: "center",
+      transform: `translate(-50%, ${sin > 0 ? "0" : "-100%"})`,
+    };
+  }
+  const transform = `translateY(${(sin - 1) * 50}%)`;
+  // The extra rem borrows the page's own padding before wrapping.
+  return cos > 0
+    ? {
+        left: `${x}%`,
+        top,
+        maxWidth: `calc(${100 - x}% + 1rem)`,
+        textAlign: "left",
+        transform,
+      }
+    : {
+        right: `${100 - x}%`,
+        top,
+        maxWidth: `calc(${x}% + 1rem)`,
+        textAlign: "right",
+        transform,
+      };
 }
 
 /**
@@ -101,7 +136,7 @@ function formatDiscordSummary(steps: { from: string; to: string }[]): string {
 }
 
 /**
- * The three cards the builder was choosing between, under the ring.
+ * The three cards the builder was choosing between, beside or under the ring.
  *
  * Large, because this is the half of the story the ring cannot tell: who had
  * whom is one line, but *what they had to work with* is the interesting part,
@@ -112,7 +147,7 @@ function RevealedShortlist({
   from,
   to,
 }: {
-  build: RevealedBuild;
+  build: NonNullable<RevealedBuild>;
   from: string;
   to: string;
 }) {
@@ -125,9 +160,6 @@ function RevealedShortlist({
    */
   const [shown, setShown] = useState(false);
 
-  if (!build || build.cards.length === 0) {
-    return null;
-  }
   // The decklist is hidden with it: those URLs are usually named after the
   // deck, so the link alone gives the answer away.
   const hasAnswer = build.builtPickId !== null || build.decklistUrl !== null;
@@ -205,10 +237,22 @@ export function RevealRing({
   /** One entry per step of the ring, in the same order. */
   builds?: RevealedBuild[];
 }) {
-  const [taken, setTaken] = useState(0);
+  // Keyed by who is in it, so the demo's place is not the real ring's.
+  const [taken, setTaken] = useRingProgress(
+    `reveal-ring:${ring.names.join("|")}`,
+    ring.steps.length
+  );
   const [copied, setCopied] = useState(false);
   const total = ring.names.length;
   const done = taken >= ring.steps.length;
+  const current = taken > 0 ? ring.steps[taken - 1] : null;
+  const currentBuild = taken > 0 ? (builds[taken - 1] ?? null) : null;
+  /*
+    With cards to show, a wide screen puts them beside the ring: stacked, they
+    pushed "Reveal the next one" off a laptop screen, so whoever was presenting
+    scrolled down and back up for every person.
+  */
+  const hasShortlists = builds.some((build) => build && build.cards.length > 0);
 
   // Every slot is positioned up front so nothing shifts as names appear.
   const points = ring.names.map((name, i) => ({ name, ...position(i, total) }));
@@ -227,92 +271,114 @@ export function RevealRing({
   };
 
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        hasShortlists
+          ? "grid gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8"
+          : "space-y-4"
+      }
+    >
       {done ? <Confetti /> : null}
 
-      <svg
-        aria-hidden="true"
-        className="mx-auto block h-auto w-full"
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      >
-        <defs>
-          <marker
-            id="ring-arrow"
-            markerHeight="6"
-            markerWidth="6"
-            orient="auto-start-reverse"
-            refX="5"
-            refY="5"
-            viewBox="0 0 10 10"
+      <div className="space-y-4 lg:col-start-1 lg:row-start-1">
+        <div className="relative my-6 sm:my-0">
+          <svg
+            aria-hidden="true"
+            className="block h-auto w-full"
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           >
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
-          </marker>
-        </defs>
+            <defs>
+              <marker
+                id="ring-arrow"
+                markerHeight="6"
+                markerWidth="6"
+                orient="auto-start-reverse"
+                refX="5"
+                refY="5"
+                viewBox="0 0 10 10"
+              >
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+              </marker>
+            </defs>
 
-        {ring.steps.slice(0, taken).map((step, i) => {
-          const line = edge(points[i], points[(i + 1) % total]);
-          return (
-            <line
-              key={`${step.from}-${step.to}`}
-              markerEnd="url(#ring-arrow)"
-              stroke="currentColor"
-              strokeWidth="2"
-              {...line}
-            />
-          );
-        })}
+            {ring.steps.slice(0, taken).map((step, i) => {
+              const line = edge(points[i], points[(i + 1) % total]);
+              return (
+                <line
+                  key={`${step.from}-${step.to}`}
+                  markerEnd="url(#ring-arrow)"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  {...line}
+                />
+              );
+            })}
 
-        {points.map((point, i) => {
-          const shown = i < visibleNames;
-          const text = label(point);
-          return (
-            <g key={point.name} opacity={shown ? 1 : 0.35}>
-              <circle
-                cx={point.x}
-                cy={point.y}
-                fill={shown ? "currentColor" : "none"}
-                r={NODE}
-                stroke="currentColor"
-                strokeDasharray={shown ? undefined : "3 3"}
-                strokeWidth="1.5"
-              />
-              {shown ? (
-                <text
-                  fill="currentColor"
-                  fontSize="13"
-                  textAnchor={text.anchor}
-                  x={text.x}
-                  y={text.y}
-                >
-                  {point.name}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-      </svg>
+            {points.map((point, i) => {
+              const shown = i < visibleNames;
+              return (
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  fill={shown ? "currentColor" : "none"}
+                  key={point.name}
+                  opacity={shown ? 1 : 0.35}
+                  r={NODE}
+                  stroke="currentColor"
+                  strokeDasharray={shown ? undefined : "3 3"}
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+          </svg>
 
-      <p className="text-center" role="status">
-        {taken === 0
-          ? "Nobody revealed yet."
-          : `${ring.steps[taken - 1].from} gave to ${ring.steps[taken - 1].to}`}
-      </p>
+          {/* Hidden from screen readers, as the drawing is: the line below says it. */}
+          {points.slice(0, visibleNames).map((point) => (
+            <span
+              aria-hidden="true"
+              className="absolute w-max text-[13px] leading-tight [overflow-wrap:anywhere] sm:text-[15px]"
+              key={point.name}
+              style={label(point)}
+            >
+              {point.name}
+            </span>
+          ))}
+        </div>
+
+        <p className="text-center" role="status">
+          {current
+            ? `${current.from} gave to ${current.to}`
+            : "Nobody revealed yet."}
+        </p>
+      </div>
 
       {/*
         Only the pair just revealed. Showing every shortlist at once would
         spoil the pairings still to come — the cards are a recipient's pool,
         and three of them beside a name is most of the answer.
       */}
-      {taken > 0 ? (
-        <RevealedShortlist
-          build={builds[taken - 1] ?? null}
-          from={ring.steps[taken - 1].from}
-          key={taken}
-          to={ring.steps[taken - 1].to}
-        />
+      {hasShortlists ? (
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {!current ? (
+            <p className="hidden rounded-2xl border border-dashed border-amber-100/20 p-5 text-center text-sm opacity-70 lg:block">
+              Each builder&rsquo;s three cards will appear here.
+            </p>
+          ) : currentBuild && currentBuild.cards.length > 0 ? (
+            <RevealedShortlist
+              build={currentBuild}
+              from={current.from}
+              key={taken}
+              to={current.to}
+            />
+          ) : (
+            <p className="rounded-2xl border border-dashed border-amber-100/20 p-5 text-center text-sm opacity-70">
+              No cards saved for {current.from}.
+            </p>
+          )}
+        </div>
       ) : null}
 
-      <div className="text-center">
+      <div className="space-y-3 text-center lg:col-start-1 lg:row-start-2">
         {done ? (
           <div className="space-y-3">
             <p className="font-semibold">That&apos;s all the way round.</p>
@@ -334,12 +400,31 @@ export function RevealRing({
         ) : (
           <button
             className="cursor-pointer rounded-lg border px-4 py-2 font-medium"
-            onClick={() => setTaken((n) => n + 1)}
+            onClick={() => setTaken(taken + 1)}
             type="button"
           >
             Reveal the next one
           </button>
         )}
+
+        {taken > 0 ? (
+          <div className="flex justify-center gap-5 text-sm">
+            <button
+              className="cursor-pointer underline opacity-70 hover:opacity-100"
+              onClick={() => setTaken(taken - 1)}
+              type="button"
+            >
+              &larr; Back one
+            </button>
+            <button
+              className="cursor-pointer underline opacity-70 hover:opacity-100"
+              onClick={() => setTaken(0)}
+              type="button"
+            >
+              Start over
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

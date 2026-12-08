@@ -63,7 +63,16 @@ export default async function RevealDayPage() {
   });
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-8">
+    /*
+      Wider when there are cards, so they can sit beside the ring. `w-full`
+      because the body is a flex column, where `mx-auto` alone shrinks the page
+      to its content and it then jumps wider on the first reveal.
+    */
+    <main
+      className={`mx-auto w-full space-y-3 p-6 ${
+        builds.some(Boolean) ? "max-w-7xl" : "max-w-4xl"
+      }`}
+    >
       <h1 className="text-3xl font-semibold">{eventTitle()}</h1>
       <h2 className="text-xl">Who had who</h2>
       <p className="opacity-70">

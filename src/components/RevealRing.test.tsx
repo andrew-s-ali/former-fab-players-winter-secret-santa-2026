@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RevealRing } from "./RevealRing";
 
 const ring = {
@@ -11,6 +11,12 @@ const ring = {
     { from: "Cleo", to: "Ada" },
   ],
 };
+
+// The ring remembers its place for the tab, which would carry between tests.
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 describe("RevealRing", () => {
   it("starts with no names shown", () => {
@@ -173,6 +179,32 @@ describe("the shortlist under the ring", () => {
     expect(screen.queryByText(/had to choose from/i)).not.toBeInTheDocument();
   });
 
+  // The cards have their own column on a wide screen, so it is never left as
+  // an unexplained hole.
+  it("says where the cards will appear before the first reveal", () => {
+    render(<RevealRing builds={builds} ring={ring} />);
+
+    expect(screen.getByText(/cards will appear here/i)).toBeInTheDocument();
+  });
+
+  it("says so when a builder has no cards saved", async () => {
+    render(<RevealRing builds={builds} ring={ring} />);
+    const button = screen.getByRole("button", { name: /reveal the next/i });
+
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(screen.queryByText(/no cards saved/i)).not.toBeInTheDocument();
+    await userEvent.click(button);
+
+    expect(screen.getByText(/no cards saved for Cleo/i)).toBeInTheDocument();
+  });
+
+  it("leaves no card panel when there are no shortlists at all", () => {
+    render(<RevealRing builds={[null, null, null]} ring={ring} />);
+
+    expect(screen.queryByText(/cards will appear here/i)).not.toBeInTheDocument();
+  });
+
   it("shows only the pair just revealed", async () => {
     render(<RevealRing builds={builds} ring={ring} />);
 
@@ -274,5 +306,102 @@ describe("the shortlist under the ring", () => {
 
     expect(screen.getByText("Ada")).toBeInTheDocument();
     expect(screen.queryByText(/had to choose from/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("moving around the ring", () => {
+  const next = () => screen.getByRole("button", { name: /reveal the next/i });
+  const back = () => screen.getByRole("button", { name: /back one/i });
+
+  it("offers no way back before anything is revealed", () => {
+    render(<RevealRing ring={ring} />);
+
+    expect(screen.queryByRole("button", { name: /back one/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /start over/i })).toBeNull();
+  });
+
+  it("goes back one reveal at a time", async () => {
+    render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+    await userEvent.click(next());
+
+    await userEvent.click(back());
+
+    expect(screen.getByRole("status")).toHaveTextContent("Ada gave to Bob");
+    expect(screen.queryByText("Cleo")).not.toBeInTheDocument();
+  });
+
+  it("goes back from the finished ring", async () => {
+    render(<RevealRing ring={ring} />);
+    for (let i = 0; i < 3; i += 1) await userEvent.click(next());
+
+    await userEvent.click(back());
+
+    expect(screen.queryByTestId("confetti-burst")).not.toBeInTheDocument();
+    expect(next()).toBeInTheDocument();
+  });
+
+  it("starts over", async () => {
+    render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+    await userEvent.click(next());
+
+    await userEvent.click(screen.getByRole("button", { name: /start over/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/nobody revealed yet/i);
+  });
+
+  // A refresh halfway round used to throw the room back to the beginning.
+  it("picks up where it was after a reload", async () => {
+    const first = render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+    await userEvent.click(next());
+    first.unmount();
+
+    render(<RevealRing ring={ring} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Bob gave to Cleo");
+  });
+
+  it("does not carry one ring's place over to another", async () => {
+    const first = render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+    first.unmount();
+
+    render(
+      <RevealRing
+        ring={{
+          names: ["Dee", "Eve"],
+          steps: [
+            { from: "Dee", to: "Eve" },
+            { from: "Eve", to: "Dee" },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(/nobody revealed yet/i);
+  });
+
+  it("still steps through when the browser blocks storage", async () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    // Replaced outright: assigning a spy to a real Storage object stores an
+    // item under that name and leaves the method in place.
+    vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked });
+
+    render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+
+    expect(screen.getByRole("status")).toHaveTextContent("Ada gave to Bob");
+  });
+
+  // Text inside the drawing shrinks with it, to about 7px on a phone.
+  it("keeps names outside the scaled drawing so they stay readable", async () => {
+    render(<RevealRing ring={ring} />);
+    await userEvent.click(next());
+
+    expect(screen.getByText("Ada").closest("svg")).toBeNull();
   });
 });
