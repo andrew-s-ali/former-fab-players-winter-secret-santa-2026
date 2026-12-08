@@ -10,6 +10,7 @@ export type CountdownPhase =
   | { kind: "before-signups"; days: number }
   | { kind: "signups-closed" }
   | { kind: "before-exchange"; days: number }
+  | { kind: "exchange-day" }
   | { kind: "after-exchange" };
 
 const DAY_MS = 86_400_000;
@@ -41,8 +42,13 @@ export function countdownPhase(now: Date, config: CountdownConfig): CountdownPha
   }
 
   const toExchange = daysUntil(now, config.exchangeAt);
-  return toExchange > 0
-    ? { kind: "before-exchange", days: toExchange }
+  if (toExchange > 0) {
+    return { kind: "before-exchange", days: toExchange };
+  }
+  // The configured instant is when the day begins, so it has not "happened"
+  // until a full day after it.
+  return now.getTime() < instantOf(config.exchangeAt) + DAY_MS
+    ? { kind: "exchange-day" }
     : { kind: "after-exchange" };
 }
 

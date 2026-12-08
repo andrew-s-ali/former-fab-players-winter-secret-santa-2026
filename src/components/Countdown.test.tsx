@@ -28,11 +28,29 @@ describe("Countdown", () => {
     expect(screen.getByText(/12 december 2026/i)).toBeInTheDocument();
   });
 
+  it("says the exchange is today, not that it has happened", () => {
+    render(<Countdown now={new Date("2026-12-12T14:00:00Z")} />);
+
+    expect(screen.getByText(/the exchange is today/i)).toBeInTheDocument();
+    expect(screen.queryByText(/has happened/i)).not.toBeInTheDocument();
+  });
+
+  it("counts a single day as a day", () => {
+    const { container, unmount } = render(
+      <Countdown now={new Date("2026-12-11T17:00:00Z")} />
+    );
+    expect(container).toHaveTextContent("1 day until the exchange");
+    unmount();
+
+    const signups = render(<Countdown now={new Date("2026-09-10T12:00:00Z")} />);
+    expect(signups.container).toHaveTextContent("1 day until sign-ups close");
+  });
+
   it("renders with default now prop without throwing", () => {
     render(<Countdown />);
 
     expect(
-      screen.getByText(/until sign-ups close|sign-ups are closed|until the exchange/i)
+      screen.getByText(/until sign-ups close|sign-ups are closed|until the exchange|exchange is today|has happened/i)
     ).toBeInTheDocument();
   });
 });

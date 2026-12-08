@@ -29,6 +29,19 @@ describe("countdownPhase", () => {
     expect(phase).toEqual({ kind: "before-exchange", days: 4 });
   });
 
+  // The configured instant is midnight as the day *begins*, so treating it as
+  // the end told everybody over breakfast that the exchange had happened.
+  it("says it is exchange day for the whole of the day", () => {
+    const settled = { ...config, exchangeAt: "2026-12-12T05:00:00Z" };
+
+    for (const now of ["2026-12-12T05:00:00Z", "2026-12-13T04:59:59Z"]) {
+      expect(countdownPhase(new Date(now), settled).kind).toBe("exchange-day");
+    }
+    expect(countdownPhase(new Date("2026-12-13T05:00:00Z"), settled).kind).toBe(
+      "after-exchange"
+    );
+  });
+
   it("closes out once the exchange has happened", () => {
     const phase = countdownPhase(new Date("2026-12-06T00:00:00Z"), {
       ...config,

@@ -6,7 +6,8 @@ import { visibleShortlist } from "@/lib/card-pool";
 import { pickName, type CommanderPick } from "@/lib/pairing";
 
 /**
- * The one-time trade, playable on the demo routes.
+ * The shortlist on the demo routes: the one-time trade and the "I'm building
+ * this one" choice, both playable.
  *
  * The real cash-in writes to Postgres and can never be undone — which is the
  * point of it, and also why nobody would want to find out what it does by
@@ -33,18 +34,24 @@ export function DemoCardTrade({
 }) {
   const [replacedIndex, setReplacedIndex] = useState<number | null>(null);
   const [traded, setTraded] = useState<string | null>(null);
+  const [builtPickId, setBuiltPickId] = useState<string | null>(null);
 
   const spent = replacedIndex !== null;
 
   return (
     <div className="space-y-4">
       <SecretCardChoices
+        builtPickId={builtPickId}
         cards={visibleShortlist(shortlist, replacedIndex)}
         cashInUsed={spent}
         onCashIn={async (index) => {
           setTraded(pickName(visibleShortlist(shortlist, replacedIndex)[index]));
           setReplacedIndex(index);
           return { ok: true, message: "Traded." };
+        }}
+        onChooseBuilt={async (next) => {
+          setBuiltPickId(next);
+          return { ok: true, message: "Noted." };
         }}
         token={token}
       />
@@ -60,6 +67,7 @@ export function DemoCardTrade({
             onClick={() => {
               setReplacedIndex(null);
               setTraded(null);
+              setBuiltPickId(null);
             }}
             type="button"
           >

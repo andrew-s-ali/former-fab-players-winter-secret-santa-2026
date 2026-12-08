@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { DemoBadge } from "@/components/DemoBadge";
+import { siteNow } from "@/lib/clock";
 import { readDemoEvent, readDemoSelections, readDemoWorkspace } from "@/lib/demo";
+import { signupsOpen } from "@/lib/signup";
 
 export const metadata = {
   title: "Demo",
@@ -84,7 +86,9 @@ export default function DemoIndexPage() {
               The sign-up form →
             </Link>{" "}
             <span className="text-xs opacity-60">
-              the real one — it takes submissions, so don&rsquo;t send it
+              {signupsOpen(siteNow())
+                ? "the real one — it takes submissions, so don’t send it"
+                : "the real one, closed now that sign-ups have ended"}
             </span>
           </li>
           <li>

@@ -124,6 +124,19 @@ describe("DemoIndexPage", () => {
     ).toHaveAttribute("href", "/commanders");
   });
 
+  it("describes the sign-up form as it is: open, then closed", () => {
+    vi.stubEnv("SIGNUPS_NOW", "2026-09-05T12:00:00Z");
+    const open = render(<DemoIndexPage />);
+    expect(open.container).toHaveTextContent(/takes submissions/i);
+    open.unmount();
+
+    vi.stubEnv("SIGNUPS_NOW", "2026-12-08T12:00:00Z");
+    const closed = render(<DemoIndexPage />);
+    expect(closed.container).toHaveTextContent(/closed now that sign-ups have ended/i);
+    expect(closed.container).not.toHaveTextContent(/takes submissions/i);
+    vi.unstubAllEnvs();
+  });
+
   it("strictly does not import store or netlify blobs", async () => {
     const pageSource = await readFile("src/app/demo/page.tsx", "utf8");
     const forbiddenRegex = /import\s+.*from\s+["'].*(?:store|@netlify\/blobs).*["']/g;
