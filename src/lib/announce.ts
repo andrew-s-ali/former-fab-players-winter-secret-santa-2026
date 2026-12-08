@@ -139,6 +139,34 @@ function whereThingsStand(
 }
 
 /**
+ * The only thing still worth asking the night before.
+ *
+ * Too late to order a card, but not to say which commander the deck is built
+ * around — and reveal day has nothing to answer with for anybody who has not.
+ * Silent once everybody has.
+ */
+function lastCall(
+  picksOutstanding: number | null,
+  undecided: number | null | undefined
+): string[] {
+  if (picksOutstanding === 0 && undecided === 0) {
+    return [];
+  }
+  const missing =
+    undecided === null || undecided === undefined || undecided === 0
+      ? ""
+      : undecided === 1
+        ? "One of you has not yet confirmed. "
+        : `${undecided} of you have not yet confirmed. `;
+  return [
+    "",
+    `**Before you come:** ${missing}Say which commander you built on your ` +
+      "private link, and save your decklist there. It takes a minute, and it " +
+      "is what the reveal-day page shows.",
+  ];
+}
+
+/**
  * The message for one stage.
  *
  * Every stage names the day and the days remaining, because the one thing a
@@ -166,6 +194,7 @@ export function exchangeMessage({
       "Bring the deck you built, and whatever you are keeping it in. " +
         "Everything else — who had who, the three cards each of you chose " +
         "between, and what you each built — gets revealed on the day.",
+      ...lastCall(picksOutstanding, undecided),
       "",
       "Looking forward to seeing what everybody made.",
     ].join("\n");

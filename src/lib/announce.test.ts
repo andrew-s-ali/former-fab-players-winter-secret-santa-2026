@@ -96,14 +96,32 @@ describe("each message", () => {
     expect(message("one-week")).toMatch(/shipping/i);
   });
 
-  it("stops asking for anything the night before", () => {
-    const eve = message("eve");
+  // Nothing anybody can do about a budget or a shipment at that point. Saying
+  // which commander they built takes a minute, and reveal day is blank
+  // without it.
+  it("asks only for the one-minute job the night before", () => {
+    const eve = message("eve", { undecided: 2 });
 
-    // Nothing anybody can do about a budget or a decklist at that point; what
-    // is left is turning up.
     expect(eve).toMatch(/Tomorrow/i);
     expect(eve).toContain("Looking forward");
     expect(eve).not.toContain("$75");
+    expect(eve).toContain("2 of you have not yet confirmed");
+    expect(eve).toMatch(/which commander you built/i);
+    expect(eve).toMatch(/decklist/i);
+  });
+
+  it("still asks the night before when progress cannot be read", () => {
+    const eve = message("eve", { picksOutstanding: null, undecided: null });
+
+    expect(eve).toMatch(/which commander you built/i);
+    expect(eve).not.toMatch(/not yet confirmed/i);
+  });
+
+  it("asks for nothing once everybody has said what they built", () => {
+    const eve = message("eve", { undecided: 0 });
+
+    expect(eve).not.toMatch(/which commander you built/i);
+    expect(eve).toContain("Looking forward");
   });
 
   it("says assignments are locked while picks are outstanding", () => {
