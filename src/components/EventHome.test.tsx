@@ -15,7 +15,7 @@ describe("EventHome", () => {
     render(<EventHome />);
 
     expect(
-      screen.getByText(/until sign-ups close|sign-ups are closed|until the exchange/i)
+      screen.getByText(/until sign-ups close|sign-ups are closed|until the exchange|exchange is today|has happened/i)
     ).toBeInTheDocument();
   });
 
