@@ -5,6 +5,7 @@ import { AdminConsole } from "./AdminConsole";
 import type { EventSummary } from "@/lib/admin";
 import type { ExchangeVote, SignupRoster } from "@/lib/admin";
 import type { NudgeStatus } from "@/lib/nudge";
+import { testPairPick, testPick } from "@/test-support/cards";
 
 vi.mock("@/app/admin/actions", () => ({
   nudgeAction: vi.fn(),
@@ -369,5 +370,81 @@ describe("AdminConsole, sign-ups before the draw", () => {
     show({ entries: [], submissionCount: 0 });
 
     expect(screen.getByText(/Nobody has signed up yet/)).toBeInTheDocument();
+  });
+});
+
+describe("AdminConsole, card pictures in the pools", () => {
+  const art = (id: string) => testPick(id, { imageUrl: `https://img.test/${id}.jpg` });
+  const pair = testPairPick("left", "right");
+  pair.commander.imageUrl = "https://img.test/left.jpg";
+  pair.partner!.imageUrl = "https://img.test/right.jpg";
+
+  const pools = [
+    {
+      name: "Ada",
+      own: [art("ada-1"), art("ada-2")],
+      contributed: [{ from: "Brin", pick: pair }],
+      awaiting: [],
+      distinctCount: 3,
+    },
+    {
+      name: "Brin",
+      own: [art("brin-1"), art("brin-2")],
+      contributed: [],
+      awaiting: ["Ada"],
+      distinctCount: 2,
+    },
+  ];
+
+  const sources = () =>
+    Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src"));
+
+  function show(shown = pools) {
+    render(<AdminConsole pools={shown} poolsError={null} summary={summary([])} />);
+  }
+
+  // Dozens of images at once is worth asking for, not something to fetch on
+  // every visit.
+  it("fetches no pictures until asked", () => {
+    show();
+
+    expect(sources()).toEqual([]);
+    expect(screen.getByRole("button", { name: /show card pictures/i })).toBeInTheDocument();
+  });
+
+  it("shows every option in every pool, both halves of a pair included", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /show card pictures/i }));
+
+    expect(sources().sort()).toEqual(
+      ["ada-1", "ada-2", "brin-1", "brin-2", "left", "right"].map(
+        (id) => `https://img.test/${id}.jpg`
+      )
+    );
+    expect(screen.getByText("Card ada-1")).toBeInTheDocument();
+    expect(screen.getByText(/from Brin/)).toBeInTheDocument();
+  });
+
+  it("loads them as they are scrolled to", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /show card pictures/i }));
+
+    for (const img of document.querySelectorAll("img")) {
+      expect(img).toHaveAttribute("loading", "lazy");
+    }
+  });
+
+  it("puts them away again", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /show card pictures/i }));
+    await userEvent.click(screen.getByRole("button", { name: /hide card pictures/i }));
+
+    expect(sources()).toEqual([]);
+  });
+
+  it("offers no button when there are no pools", () => {
+    show([]);
+
+    expect(screen.queryByRole("button", { name: /card pictures/i })).not.toBeInTheDocument();
   });
 });

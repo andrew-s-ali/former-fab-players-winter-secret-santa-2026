@@ -7,7 +7,7 @@ import {
   updateParticipantAction,
   type ActionResult,
 } from "@/app/admin/actions";
-import { PickName } from "@/components/PickCards";
+import { PickCards, PickName } from "@/components/PickCards";
 import type {
   EventSummary,
   ExchangeVote,
@@ -18,7 +18,7 @@ import { DiscordError, parseDiscordRef, willPing } from "@/lib/discord";
 import { eventTitle } from "@/lib/event";
 import { formatEventDate } from "@/lib/launch";
 import type { NudgeStatus } from "@/lib/nudge";
-import { pickId } from "@/lib/pairing";
+import { pickId, type CommanderPick } from "@/lib/pairing";
 import { COLOR_CHOICES } from "@/lib/signup";
 
 /**
@@ -121,6 +121,46 @@ function discordHint(raw: string): { tone: "help" | "good" | "warn"; text: strin
   }
 }
 
+/**
+ * One half of a pool: a list of names, or the cards themselves.
+ *
+ * `from` is who chose it, and is absent for somebody's own two.
+ */
+function PoolOptions({
+  options,
+  showArt,
+}: {
+  options: { pick: CommanderPick; from?: string | null }[];
+  showArt: boolean;
+}) {
+  return (
+    <ul
+      className={
+        showArt
+          ? "mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          : "mt-1 space-y-1"
+      }
+    >
+      {options.map(({ pick, from }) => (
+        <li
+          className={showArt ? "space-y-1" : undefined}
+          key={`${from ?? "own"}-${pickId(pick)}`}
+        >
+          {showArt ? <PickCards loading="lazy" pick={pick} /> : null}
+          <span className={showArt ? "block text-xs" : undefined}>
+            <PickName pick={pick} />
+          </span>
+          {from ? (
+            <span className={showArt ? "block text-xs opacity-60" : "opacity-60"}>
+              {showArt ? "" : " — "}from {from}
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const FIELD_CLASS =
   "w-full rounded-lg border border-slate-300/40 bg-transparent px-3 py-2 text-sm";
 
@@ -165,6 +205,7 @@ export function AdminConsole({
   const [result, setResult] = useState<ActionResult | null>(null);
   const [confirmingReveal, setConfirmingReveal] = useState(false);
   const [discordDraft, setDiscordDraft] = useState("");
+  const [showPoolArt, setShowPoolArt] = useState(false);
 
   function dispatch(work: () => Promise<ActionResult>) {
     startTransition(async () => {
@@ -504,6 +545,20 @@ export function AdminConsole({
           </p>
         ) : null}
 
+        {/*
+          Behind a button: it is dozens of images at once, and most visits here
+          are for something else.
+        */}
+        {pools.length > 0 ? (
+          <button
+            className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => setShowPoolArt((shown) => !shown)}
+            type="button"
+          >
+            {showPoolArt ? "Hide card pictures" : "Show card pictures"}
+          </button>
+        ) : null}
+
         <ul className="space-y-4">
           {pools.map((pool) => (
             <li
@@ -530,13 +585,10 @@ export function AdminConsole({
                     Their own two
                   </dt>
                   <dd>
-                    <ul className="mt-1 space-y-1">
-                      {pool.own.map((pick) => (
-                        <li key={pickId(pick)}>
-                          <PickName pick={pick} />
-                        </li>
-                      ))}
-                    </ul>
+                    <PoolOptions
+                      options={pool.own.map((pick) => ({ pick }))}
+                      showArt={showPoolArt}
+                    />
                   </dd>
                 </div>
 
@@ -548,14 +600,10 @@ export function AdminConsole({
                     {pool.contributed.length === 0 ? (
                       <p className="mt-1 opacity-70">Nobody has picked yet.</p>
                     ) : (
-                      <ul className="mt-1 space-y-1">
-                        {pool.contributed.map((entry) => (
-                          <li key={`${entry.from}-${pickId(entry.pick)}`}>
-                            <PickName pick={entry.pick} />
-                            <span className="opacity-60"> — from {entry.from}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <PoolOptions
+                        options={pool.contributed}
+                        showArt={showPoolArt}
+                      />
                     )}
                   </dd>
                 </div>

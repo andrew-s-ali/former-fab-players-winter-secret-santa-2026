@@ -17,11 +17,13 @@ function Card({
   card,
   className,
   width,
+  loading,
 }: {
   card: Drawable;
   className: string;
   /** Inline, because Tailwind has no utility for the paired scale. */
   width?: string;
+  loading?: "lazy" | "eager";
 }) {
   if (!card.imageUrl) {
     return (
@@ -34,6 +36,7 @@ function Card({
   return (
     <CardImage
       className={className}
+      loading={loading}
       name={card.name}
       src={card.imageUrl}
       style={width ? { width } : undefined}
@@ -58,10 +61,13 @@ function Card({
 export function PickCards({
   pick,
   size = "full",
+  loading,
 }: {
   pick: PickOf<Drawable>;
   /** `full` fills its column; `thumb` is a fixed small row. */
   size?: "full" | "thumb";
+  /** `lazy` for long lists; see `CardImage`. */
+  loading?: "lazy" | "eager";
 }) {
   const cards = pickCards(pick);
   const thumb = size === "thumb";
@@ -69,7 +75,9 @@ export function PickCards({
   const rounded = thumb ? "rounded" : "rounded-lg";
 
   if (cards.length === 1) {
-    return <Card card={cards[0]} className={`${width} ${rounded}`} />;
+    return (
+      <Card card={cards[0]} className={`${width} ${rounded}`} loading={loading} />
+    );
   }
 
   return (
@@ -82,11 +90,13 @@ export function PickCards({
       */}
       <Card
         card={cards[1]}
+        loading={loading}
         className={`absolute right-0 top-0 ${rounded} ring-1 ring-black/30`}
         width={PAIRED_SCALE}
       />
       <Card
         card={cards[0]}
+        loading={loading}
         className={`absolute bottom-0 left-0 z-10 ${rounded} shadow-lg ring-1 ring-black/30`}
         width={PAIRED_SCALE}
       />
