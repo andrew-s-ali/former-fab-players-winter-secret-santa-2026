@@ -130,9 +130,8 @@ describe("DemoRevealPage", () => {
     ).toHaveAttribute("href", "/demo");
   });
 
-  // A saved decklist with no commander recorded gave a button that showed a
-  // link and marked no card.
-  it("marks a card for everybody who has a decklist saved", async () => {
+  // A step with no button reads as broken to whoever is clicking through.
+  it("gives every builder a commander to reveal", async () => {
     sessionStorage.clear();
     vi.mocked(demoLib.readDemoEvent).mockReturnValue(mockRevealedEvent);
     vi.mocked(demoLib.readDemoSelections).mockReturnValue(
@@ -144,21 +143,17 @@ describe("DemoRevealPage", () => {
         }))
       )
     );
-    // The second builder: the one the every-other-builder rule left undecided.
-    vi.mocked(demoLib.readDemoWorkspace).mockImplementation((id) => ({
-      decklistUrl: id === "demo-2" ? "https://moxfield.com/decks/demo" : null,
-      notes: "",
-    }));
     render(<DemoRevealPage />);
-    const next = () => screen.getByRole("button", { name: /reveal the next one/i });
 
-    await userEvent.click(next());
-    await userEvent.click(next());
-    await userEvent.click(
-      screen.getByRole("button", { name: /reveal what Bob Builder built/i })
-    );
-
-    expect(screen.getByText(/built this one/i)).toBeInTheDocument();
+    for (let step = 0; step < mockRevealedEvent.participants.length; step++) {
+      await userEvent.click(
+        screen.getByRole("button", { name: /reveal the next one/i })
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: /reveal what .* built/i })
+      );
+      expect(screen.getByText(/built this one/i)).toBeInTheDocument();
+    }
   });
 
   it("strictly does not import store or netlify blobs", async () => {
