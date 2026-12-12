@@ -253,6 +253,32 @@ describe("the shortlist under the ring", () => {
     );
   });
 
+  // Anything under the cards moves down as their names wrap, which took the
+  // button off a short screen.
+  it("keeps the answer's controls and mark above the card names", async () => {
+    const comesBefore = (first: Element, second: Element) =>
+      Boolean(
+        first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    render(<RevealRing builds={builds} ring={ring} />);
+    await userEvent.click(screen.getByRole("button", { name: /reveal the next/i }));
+    const firstName = screen.getByText("Commander ada-1");
+
+    const button = screen.getByRole("button", { name: /reveal what Ada built/i });
+    expect(comesBefore(button, firstName)).toBe(true);
+    await userEvent.click(button);
+
+    expect(
+      comesBefore(screen.getByRole("link", { name: /decklist/i }), firstName)
+    ).toBe(true);
+    expect(
+      comesBefore(
+        screen.getByText(/built this one/i),
+        screen.getByText("Commander ada-2")
+      )
+    ).toBe(true);
+  });
+
   it("starts the next builder's answer hidden again", async () => {
     // Without a remount per step, one reveal would leave every later builder's
     // deck already showing.

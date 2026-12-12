@@ -179,32 +179,11 @@ function RevealedShortlist({
         </p>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        {build.cards.map((pick) => {
-          const built = shown && build.builtPickId === pickId(pick);
-          return (
-            <article
-              className={`overflow-hidden rounded-2xl border ${
-                built ? "border-emerald-300/60 bg-emerald-500/10" : "border-slate-300/15"
-              }`}
-              key={pickId(pick)}
-            >
-              <PickCards pick={pick} />
-              <div className="space-y-1 p-3">
-                <h4 className="text-sm font-semibold leading-tight">
-                  <PickName pick={pick} />
-                </h4>
-                {built ? (
-                  <p className="text-sm font-medium text-emerald-300">
-                    <span aria-hidden="true">✓</span> Built this one
-                  </p>
-                ) : null}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
+      {/*
+        Above the cards, not under them. Anything below moves down as the names
+        wrap, and on a short screen a long pair of names took the button out of
+        view.
+      */}
       {hasAnswer && !shown ? (
         <button
           className="cursor-pointer rounded-lg border border-emerald-300/40 px-4 py-2 text-sm font-medium transition hover:bg-emerald-400/10 active:scale-95"
@@ -225,6 +204,32 @@ function RevealedShortlist({
           See {from}&rsquo;s decklist &#8599;
         </a>
       ) : null}
+
+      <div className="grid gap-5 sm:grid-cols-3">
+        {build.cards.map((pick) => {
+          const built = shown && build.builtPickId === pickId(pick);
+          return (
+            <article
+              className={`overflow-hidden rounded-2xl border ${
+                built ? "border-emerald-300/60 bg-emerald-500/10" : "border-slate-300/15"
+              }`}
+              key={pickId(pick)}
+            >
+              <PickCards pick={pick} />
+              <div className="space-y-1 p-3">
+                {built ? (
+                  <p className="text-sm font-medium text-emerald-300">
+                    <span aria-hidden="true">✓</span> Built this one
+                  </p>
+                ) : null}
+                <h4 className="text-sm font-semibold leading-tight">
+                  <PickName pick={pick} />
+                </h4>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }
