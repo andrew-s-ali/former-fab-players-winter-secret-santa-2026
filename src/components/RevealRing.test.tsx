@@ -299,6 +299,24 @@ describe("the shortlist under the ring", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not claim a card is marked when only a decklist was saved", async () => {
+    const deckOnly = [
+      {
+        cards: [pick("ada-1"), pick("ada-2")],
+        builtPickId: null,
+        decklistUrl: "https://moxfield.com/decks/ada",
+      },
+      null,
+      null,
+    ];
+    render(<RevealRing builds={deckOnly} ring={ring} />);
+    await userEvent.click(screen.getByRole("button", { name: /reveal the next/i }));
+    await userEvent.click(screen.getByRole("button", { name: /reveal what Ada built/i }));
+
+    expect(screen.queryByText(/is marked/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/the decklist has the answer/i)).toBeInTheDocument();
+  });
+
   it("offers nothing to reveal for a builder who never decided", async () => {
     render(<RevealRing builds={builds} ring={ring} />);
 

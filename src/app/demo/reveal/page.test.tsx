@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { readFile } from "node:fs/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DemoRevealPage, { metadata } from "./page";
 import * as demoLib from "@/lib/demo";
-import { testSelfCards } from "@/test-support/cards";
+import { soloPick } from "@/lib/pairing";
+import { testCommander, testSelfCards } from "@/test-support/cards";
 
 vi.mock("@/lib/demo", async (importOriginal) => ({
   // `stableRandom` is real: it is pure, and the seeded draw is what makes the
@@ -126,6 +128,37 @@ describe("DemoRevealPage", () => {
     expect(
       screen.getByRole("link", { name: /← back to the demo links/i })
     ).toHaveAttribute("href", "/demo");
+  });
+
+  // A saved decklist with no commander recorded gave a button that showed a
+  // link and marked no card.
+  it("marks a card for everybody who has a decklist saved", async () => {
+    sessionStorage.clear();
+    vi.mocked(demoLib.readDemoEvent).mockReturnValue(mockRevealedEvent);
+    vi.mocked(demoLib.readDemoSelections).mockReturnValue(
+      ["demo-1", "demo-2"].flatMap((recipientId) =>
+        ["x", "y"].map((id) => ({
+          selectorId: "someone",
+          recipientId,
+          card: soloPick(testCommander(`${recipientId}-${id}`)),
+        }))
+      )
+    );
+    // The second builder: the one the every-other-builder rule left undecided.
+    vi.mocked(demoLib.readDemoWorkspace).mockImplementation((id) => ({
+      decklistUrl: id === "demo-2" ? "https://moxfield.com/decks/demo" : null,
+      notes: "",
+    }));
+    render(<DemoRevealPage />);
+    const next = () => screen.getByRole("button", { name: /reveal the next one/i });
+
+    await userEvent.click(next());
+    await userEvent.click(next());
+    await userEvent.click(
+      screen.getByRole("button", { name: /reveal what Bob Builder built/i })
+    );
+
+    expect(screen.getByText(/built this one/i)).toBeInTheDocument();
   });
 
   it("strictly does not import store or netlify blobs", async () => {

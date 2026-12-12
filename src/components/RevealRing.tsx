@@ -173,9 +173,11 @@ function RevealedShortlist({
         <p className="mt-1 text-sm opacity-70">
           {!hasAnswer
             ? "Three cards, drawn from their pool."
-            : shown
-              ? "Three cards, drawn from their pool — the built one is marked."
-              : "Three cards, drawn from their pool. Which one did they build?"}
+            : !shown
+              ? "Three cards, drawn from their pool. Which one did they build?"
+              : build.builtPickId !== null
+                ? "Three cards, drawn from their pool — the built one is marked."
+                : "Three cards, drawn from their pool. They didn’t say which, so the decklist has the answer."}
         </p>
       </div>
 

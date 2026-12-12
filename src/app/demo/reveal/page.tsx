@@ -54,13 +54,15 @@ export default function DemoRevealPage() {
       return null;
     }
     const cards = visibleShortlist(drawn, null);
+    const { decklistUrl } = readDemoWorkspace(giver.id);
+    // Invented, so the demo shows both states: every other builder has decided,
+    // and so has anybody with a decklist saved, since a list is a decision.
+    const decided =
+      event.participants.indexOf(giver) % 2 === 0 || decklistUrl !== null;
     return {
       cards,
-      // Invented, so the demo shows the marked state rather than implying
-      // nobody ever answers: every other builder has decided.
-      builtPickId:
-        event.participants.indexOf(giver) % 2 === 0 ? pickId(cards[0]) : null,
-      decklistUrl: readDemoWorkspace(giver.id).decklistUrl,
+      builtPickId: decided ? pickId(cards[0]) : null,
+      decklistUrl,
     };
   });
 
